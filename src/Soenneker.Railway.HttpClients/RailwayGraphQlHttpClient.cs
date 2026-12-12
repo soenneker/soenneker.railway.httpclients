@@ -13,6 +13,8 @@ namespace Soenneker.Railway.HttpClients;
 
 public sealed class RailwayGraphQlHttpClient : IRailwayGraphQlHttpClient
 {
+    private readonly string _httpClientCacheKey = $"{nameof(RailwayGraphQlHttpClient)}:{Guid.NewGuid():N}";
+
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
@@ -26,7 +28,7 @@ public sealed class RailwayGraphQlHttpClient : IRailwayGraphQlHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(nameof(RailwayGraphQlHttpClient), (config: _config, baseUrl: _config["Railway:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["Railway:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
         {
             var apiKey = state.config.GetStringStrict("Railway:ApiKey");
             string authHeaderName = state.config["Railway:AuthHeaderName"] ?? "Authorization";
@@ -46,12 +48,12 @@ public sealed class RailwayGraphQlHttpClient : IRailwayGraphQlHttpClient
 
     public void Dispose()
     {
-        _httpClientCache.RemoveSync(nameof(RailwayGraphQlHttpClient));
+        _httpClientCache.RemoveSync(_httpClientCacheKey);
     }
 
     public ValueTask DisposeAsync()
     {
-        return _httpClientCache.Remove(nameof(RailwayGraphQlHttpClient));
+        return _httpClientCache.Remove(_httpClientCacheKey);
     }
 }
 
