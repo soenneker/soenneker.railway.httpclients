@@ -13,12 +13,12 @@ namespace Soenneker.Railway.HttpClients;
 
 public sealed class RailwayGraphQlHttpClient : IRailwayGraphQlHttpClient
 {
-    private readonly string _httpClientCacheKey = $"{nameof(RailwayGraphQlHttpClient)}:{Guid.NewGuid():N}";
+    private readonly string _httpClientCacheKey = CreateCacheKey();
 
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
-    private const string _prodBaseUrl = "https://backboard.railway.com/graphql/v2";
+    private static readonly Uri _prodBaseAddress = new("https://backboard.railway.com/graphql/v2");
 
     public RailwayGraphQlHttpClient(IHttpClientCache httpClientCache, IConfiguration config)
     {
@@ -28,22 +28,30 @@ public sealed class RailwayGraphQlHttpClient : IRailwayGraphQlHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["Railway:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, _config, static config =>
         {
-            var apiKey = state.config.GetStringStrict("Railway:ApiKey");
-            string authHeaderName = state.config["Railway:AuthHeaderName"] ?? "Authorization";
-            string authHeaderValueTemplate = state.config["Railway:AuthHeaderValueTemplate"] ?? "Bearer {token}";
-            string authHeaderValue = authHeaderValueTemplate.Replace("{token}", apiKey, StringComparison.Ordinal);
+            string? baseUrl = config["Railway:ClientBaseUrl"];
+            var apiKey = config.GetStringStrict("Railway:ApiKey");
+            string authHeaderName = config["Railway:AuthHeaderName"] ?? "Authorization";
+            string? template = config["Railway:AuthHeaderValueTemplate"];
+            string authHeaderValue = template is null ? "Bearer " + apiKey : template.Replace("{token}", apiKey, StringComparison.Ordinal);
 
             return new HttpClientOptions
             {
-                BaseAddress = new Uri(state.baseUrl),
+                BaseAddress = baseUrl is null ? _prodBaseAddress : new Uri(baseUrl),
                 DefaultRequestHeaders = new Dictionary<string, string>
                 {
                     {authHeaderName, authHeaderValue},
                 }
             };
         }, cancellationToken);
+    }
+
+    private static string CreateCacheKey()
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        Guid.NewGuid().TryWriteBytes(bytes);
+        return System.Buffers.Text.Base64Url.EncodeToString(bytes);
     }
 
     public void Dispose()
