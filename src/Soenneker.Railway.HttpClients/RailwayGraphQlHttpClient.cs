@@ -8,12 +8,13 @@ using Soenneker.Dtos.HttpClientOptions;
 using Soenneker.Extensions.Configuration;
 using Soenneker.Railway.HttpClients.Abstract;
 using Soenneker.Utils.HttpClientCache.Abstract;
+using Soenneker.Utils.HttpClientCache;
 
 namespace Soenneker.Railway.HttpClients;
 
 public sealed class RailwayGraphQlHttpClient : IRailwayGraphQlHttpClient
 {
-    private readonly string _httpClientCacheKey = CreateCacheKey();
+    private readonly string _httpClientCacheKey = HttpClientCacheKey.Create();
 
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
@@ -45,13 +46,6 @@ public sealed class RailwayGraphQlHttpClient : IRailwayGraphQlHttpClient
                 }
             };
         }, cancellationToken);
-    }
-
-    private static string CreateCacheKey()
-    {
-        Span<byte> bytes = stackalloc byte[16];
-        Guid.NewGuid().TryWriteBytes(bytes);
-        return System.Buffers.Text.Base64Url.EncodeToString(bytes);
     }
 
     public void Dispose()
